@@ -1,0 +1,39 @@
+name: Tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pytest
+      - run: docker pull --quiet python:3.13-slim
+      - run: python -m pytest -q
+        env:
+          REAL_IMAGES: "1"
+  complete:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build --quiet
+      - name: A real app, with the vulnerability scan
+        run: |
+          docker build --quiet -t domain-checkup https://github.com/A1ns2/domain-checkup.git
+          docker compose run --rm lean domain-checkup --port 8000 --check / --check /health
+      - name: A hidden dependency is caught, and --keep solves it
+        run: |
+          docker build --quiet -t example example
+          if docker compose run --rm lean example --port 9000 --no-scan; then exit 1; fi
+          if docker image inspect example:lean >/dev/null 2>&1; then exit 1; fi
+          docker compose run --rm lean example --port 9000 --no-scan --keep /usr/lib/x86_64-linux-gnu/libmagic.so.1 --keep /usr/lib/file/magic.mgc --keep /etc/magic --keep /usr/share/misc/magic.mgc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports
+          path: reports
