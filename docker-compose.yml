@@ -1,0 +1,11 @@
+# Usage: docker compose run --rm lean my-app --port 8000
+services:
+  lean:
+    build: .
+    volumes:
+      # This gives the tool full control over Docker on this computer. It needs that to build and test images.
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./reports:/work/reports
+      - trivy:/root/.cache/trivy # the list of known vulnerabilities, so it is not downloaded every time
+volumes:
+  trivy:
